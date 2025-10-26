@@ -1,0 +1,158 @@
+import java.sql.*;
+
+public class MusicManagementSystem {
+    // Database connection details
+    static final String JDBC_URL = "jdbc:mysql://localhost:3306/musicdb"; // Create 'musicdb' in MySQL
+    static final String USER = "root";
+    static final String PASSWORD = "your_password";
+
+    public static void main(String[] args) {
+        try (Connection conn = DriverManager.getConnection(JDBC_URL, USER, PASSWORD);
+             Statement stmt = conn.createStatement()) {
+
+            System.out.println("✅ Connected to database successfully!");
+
+            // 1️⃣ Create tables
+            createTables(stmt);
+
+            // 2️⃣ Insert sample data
+            insertSampleData(stmt);
+
+            // 3️⃣ Select all songs by Ed Sheeran
+            selectSongsByArtist(stmt, "Ed Sheeran");
+
+            // 4️⃣ Update a song duration
+            updateSongDuration(stmt, 201, "4:00");
+
+            // 5️⃣ Delete a playlist
+            deletePlaylist(stmt, 302);
+
+            // 6️⃣ Show songs in a playlist
+            showSongsInPlaylist(stmt, 301);
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // ================= TABLE CREATION =================
+    private static void createTables(Statement stmt) throws SQLException {
+        String createArtist = "CREATE TABLE IF NOT EXISTS Artist (" +
+                "artist_id INT PRIMARY KEY, " +
+                "name VARCHAR(50), " +
+                "country VARCHAR(30))";
+
+        String createAlbum = "CREATE TABLE IF NOT EXISTS Album (" +
+                "album_id INT PRIMARY KEY, " +
+                "title VARCHAR(50), " +
+                "release_year INT, " +
+                "artist_id INT, " +
+                "FOREIGN KEY (artist_id) REFERENCES Artist(artist_id))";
+
+        String createSong = "CREATE TABLE IF NOT EXISTS Song (" +
+                "song_id INT PRIMARY KEY, " +
+                "title VARCHAR(50), " +
+                "duration VARCHAR(10), " +
+                "genre VARCHAR(20), " +
+                "album_id INT, " +
+                "FOREIGN KEY (album_id) REFERENCES Album(album_id))";
+
+        String createPlaylist = "CREATE TABLE IF NOT EXISTS Playlist (" +
+                "playlist_id INT PRIMARY KEY, " +
+                "name VARCHAR(50), " +
+                "created_by VARCHAR(30))";
+
+        String createPlaylistSongs = "CREATE TABLE IF NOT EXISTS Playlist_Songs (" +
+                "playlist_id INT, " +
+                "song_id INT, " +
+                "PRIMARY KEY (playlist_id, song_id), " +
+                "FOREIGN KEY (playlist_id) REFERENCES Playlist(playlist_id), " +
+                "FOREIGN KEY (song_id) REFERENCES Song(song_id))";
+
+        stmt.executeUpdate(createArtist);
+        stmt.executeUpdate(createAlbum);
+        stmt.executeUpdate(createSong);
+        stmt.executeUpdate(createPlaylist);
+        stmt.executeUpdate(createPlaylistSongs);
+
+        System.out.println("✅ Tables created successfully!");
+    }
+
+    // ================= DATA INSERTION =================
+    private static void insertSampleData(Statement stmt) throws SQLException {
+        // Clear existing data
+        stmt.executeUpdate("DELETE FROM Playlist_Songs");
+        stmt.executeUpdate("DELETE FROM Playlist");
+        stmt.executeUpdate("DELETE FROM Song");
+        stmt.executeUpdate("DELETE FROM Album");
+        stmt.executeUpdate("DELETE FROM Artist");
+
+        // Insert into Artist
+        stmt.executeUpdate("INSERT INTO Artist VALUES (1, 'A.R. Rahman', 'India'), (2, 'Ed Sheeran', 'UK'), (3, 'Shreya Ghoshal', 'India')");
+
+        // Insert into Album
+        stmt.executeUpdate("INSERT INTO Album VALUES (101, 'Divide', 2017, 2), (102, 'Jodhaa Akbar', 2008, 1), (103, 'Melody Mix', 2020, 3)");
+
+        // Insert into Song
+        stmt.executeUpdate("INSERT INTO Song VALUES (201, 'Shape of You', '3:54', 'Pop', 101), (202, 'Khwaja Mere Khwaja', '6:17', 'Sufi', 102), (203, 'Tera Hone Laga Hoon', '4:25', 'Romantic', 103)");
+
+        // Insert into Playlist
+        stmt.executeUpdate("INSERT INTO Playlist VALUES (301, 'Chill Vibes', 'UserA'), (302, 'Feel Good', 'UserB')");
+
+        // Insert into Playlist_Songs
+        stmt.executeUpdate("INSERT INTO Playlist_Songs VALUES (301, 201), (301, 203), (302, 202)");
+
+        System.out.println("✅ Sample data inserted successfully!");
+    }
+
+    // ================= SELECT QUERY =================
+    private static void selectSongsByArtist(Statement stmt, String artistName) throws SQLException {
+        String query = "SELECT s.title AS Song, al.title AS Album, a.name AS Artist " +
+                "FROM Song s " +
+                "JOIN Album al ON s.album_id = al.album_id " +
+                "JOIN Artist a ON al.artist_id = a.artist_id " +
+                "WHERE a.name = '" + artistName + "'";
+
+        ResultSet rs = stmt.executeQuery(query);
+        System.out.println("\n🎶 Songs by " + artistName + ":");
+        while (rs.next()) {
+            System.out.println("Song: " + rs.getString("Song") +
+                    " | Album: " + rs.getString("Album") +
+                    " | Artist: " + rs.getString("Artist"));
+        }
+    }
+
+    // ================= UPDATE QUERY =================
+    private static void updateSongDuration(Statement stmt, int songId, String newDuration) throws SQLException {
+        String query = "UPDATE Song SET duration = '" + newDuration + "' WHERE song_id = " + songId;
+        int rows = stmt.executeUpdate(query);
+        if (rows > 0)
+            System.out.println("\n⏱️ Song duration updated for song_id = " + songId);
+    }
+
+    // ================= DELETE QUERY =================
+    private static void deletePlaylist(Statement stmt, int playlistId) throws SQLException {
+        // Delete dependent songs first
+        stmt.executeUpdate("DELETE FROM Playlist_Songs WHERE playlist_id = " + playlistId);
+        // Then delete playlist
+        int rows = stmt.executeUpdate("DELETE FROM Playlist WHERE playlist_id = " + playlistId);
+        if (rows > 0)
+            System.out.println("\n🗑️ Playlist deleted with ID: " + playlistId);
+    }
+
+    // ================= DISPLAY PLAYLIST SONGS =================
+    private static void showSongsInPlaylist(Statement stmt, int playlistId) throws SQLException {
+        String query = "SELECT p.name AS Playlist, s.title AS Song " +
+                "FROM Playlist_Songs ps " +
+                "JOIN Playlist p ON ps.playlist_id = p.playlist_id " +
+                "JOIN Song s ON ps.song_id = s.song_id " +
+                "WHERE p.playlist_id = " + playlistId;
+
+        ResultSet rs = stmt.executeQuery(query);
+        System.out.println("\n🎧 Songs in Playlist (ID: " + playlistId + "):");
+        while (rs.next()) {
+            System.out.println("Playlist: " + rs.getString("Playlist") +
+                    " | Song: " + rs.getString("Song"));
+        }
+    }
+}
